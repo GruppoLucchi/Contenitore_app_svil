@@ -1966,7 +1966,17 @@
   #timbratureView .rt-head{ grid-template-columns:.6fr 1fr 1.8fr; }
   #timbratureView .rt-row{ grid-template-columns:.6fr 1fr 1.8fr; }
   /* Colonna AUA larga e meno spazio tra le colonne negli elenchi clienti (Riscossione, Piani, Aggiornamento, Timbrature) */
-  :is(#risctabelleView,#pianoView) :is(.rt-head,.rt-row){ grid-template-columns:1.2fr .95fr .95fr 1fr; gap:6px; }
+  /* Riscossione con estrazione dati e Piani di rientro: colonne a misura di 10 caratteri (AUA, Conto, Cliente), codici a 11 px,
+     margini laterali 9 px; il resto dello spazio va alla Ragione sociale (13 px come prima) */
+  :is(#risctabelleView,#pianoView) :is(.rt-head,.rt-row){ grid-template-columns:10ch 10.8ch 10ch minmax(0,1fr); gap:5px; }
+  /* Se nessun cliente ha più di un conto la colonna Conto non si mostra e il suo spazio va alla Ragione sociale */
+  :is(#risctabelleView,#pianoView).senza-conto :is(.rt-head,.rt-row){ grid-template-columns:10ch 10ch minmax(0,1fr); }
+  :is(#risctabelleView,#pianoView).senza-conto :is(.rt-head,.rt-row) > span:nth-child(2){ display:none; }
+  body.risctabelle-mode :is(#risctabelleView,#pianoView) .rt-row{ font-size:11px; }
+  body.risctabelle-mode :is(#risctabelleView,#pianoView) .rt-row .rag{ font-size:13px; }
+  body.risctabelle-mode :is(#risctabelleView,#pianoView) .rt-head{ font-size:11px; letter-spacing:0; font-weight:400; }   /* 11 px = base delle colonne in ch, come le righe */
+  body.risctabelle-mode :is(#risctabelleView,#pianoView) .rt-head span{ font-size:10.5px; letter-spacing:.2px; font-weight:700; }
+  body.risctabelle-mode :is(#risctabelleView,#pianoView) :is(.rt-head,.rt-row,.rt-row.sel){ padding-left:9px; padding-right:9px; }
   :is(#cliforupdateView,#timbratureView) :is(.rt-head,.rt-row){ grid-template-columns:1.1fr 1fr 1.6fr; gap:6px; }
   :is(#risctabelleView,#cliforupdateView,#timbratureView,#pianoView) .rt-head span{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
   #timbratureView .tim-header h1{ text-align:center; }
@@ -4310,6 +4320,19 @@
 </soap:Envelope>`;
   }
 
+  // Colonna Conto: si mostra solo se almeno un cliente compare con più di un conto nell'elenco ricevuto
+  // (si valuta sull'intero elenco, non su quello filtrato, così le colonne non saltano mentre si scrive).
+  // Il conto resta comunque nei dati e viene inviato come prima (p_conto).
+  function contoDaMostrare(items){
+    const visti = new Map();
+    for (const it of items){
+      const k = it.A19CLIEN;
+      if (!visti.has(k)) visti.set(k, it.G20GEACC);
+      else if (visti.get(k) !== it.G20GEACC) return true;
+    }
+    return false;
+  }
+
   function parseRiscTabelle(xmlText){
     const doc = new DOMParser().parseFromString(deepDecode(xmlText), "text/xml");
     return findAllByLocalName(doc, "item").map((it) => ({
@@ -4322,6 +4345,7 @@
   }
 
   function renderRiscTabelle(){
+    risctabelleView.classList.toggle("senza-conto", !contoDaMostrare(riscItems));
     const q = (rtCerca.value || "").trim().toLowerCase();
     const filtrati = riscItems.filter((it) =>
       !q ||
@@ -5991,6 +6015,7 @@
 
   // ---- Pagina 1: elenco clienti (come RISCTABELLE) ----
   function renderPiano(){
+    pianoView.classList.toggle("senza-conto", !contoDaMostrare(piItems));
     const q = (piCerca.value || "").trim().toLowerCase();
     const filtrati = piItems.filter((it) =>
       !q ||
