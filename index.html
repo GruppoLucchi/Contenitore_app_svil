@@ -1965,6 +1965,10 @@
      "AGGIORNAMENTO CLIENTI e TIMBRATURE nello stile G", più sotto. */
   #timbratureView .rt-head{ grid-template-columns:.6fr 1fr 1.8fr; }
   #timbratureView .rt-row{ grid-template-columns:.6fr 1fr 1.8fr; }
+  /* Colonna AUA larga e meno spazio tra le colonne negli elenchi clienti (Riscossione, Piani, Aggiornamento, Timbrature) */
+  :is(#risctabelleView,#pianoView) :is(.rt-head,.rt-row){ grid-template-columns:1.2fr .95fr .95fr 1fr; gap:6px; }
+  :is(#cliforupdateView,#timbratureView) :is(.rt-head,.rt-row){ grid-template-columns:1.1fr 1fr 1.6fr; gap:6px; }
+  :is(#risctabelleView,#cliforupdateView,#timbratureView,#pianoView) .rt-head span{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
   #timbratureView .tim-header h1{ text-align:center; }
   #timbratureView .tim-body{ padding:16px; display:flex; flex-direction:column; background:var(--bianco); }
   #timbratureView .tim-dataora{ text-align:center; font-size:20px; font-weight:700; color:var(--blu); font-variant-numeric:tabular-nums; margin-bottom:14px; }
