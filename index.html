@@ -724,6 +724,10 @@
   #cliforupdateView .cu-form input[type=text]{ padding:11px 12px; border:1px solid var(--grigio-bordo); border-radius:var(--raggio-sm); font-size:15px; font-family:inherit; color:var(--testo); background:var(--bianco); }
   #cliforupdateView .cu-form input[type=text]:focus{ outline:none; border-color:var(--blu-chiaro); }
   #cliforupdateView .cu-form input[readonly]{ background:var(--grigio-bg); color:var(--testo-secondario); }
+  #cliforupdateView .cu-form input[type=checkbox]:disabled{ opacity:.6; }
+  #cliforupdateView .cu-form label.cu-check.cu-solo-vista{ color:var(--testo-secondario); }
+  #cliforupdateView #cuf-note{ display:block; width:100%; box-sizing:border-box; min-height:96px; padding:11px 12px; border:1px solid var(--grigio-bordo); border-radius:var(--raggio-sm); font-size:15px; font-family:inherit; color:var(--testo); background:#fff; resize:vertical; }
+  #cliforupdateView #cuf-note:focus{ outline:none; border-color:var(--blu-chiaro); }
   #cliforupdateView .cu-form input[type=checkbox]{ width:22px; height:22px; flex:0 0 auto; accent-color:var(--blu); }
   #cliforupdateView .cu-form-footer{ padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:var(--bianco); border-top:1px solid var(--grigio-bordo); display:flex; flex-direction:column; gap:10px; }
   #cliforupdateView .btn-secondario{ background:var(--grigio-bg); color:var(--blu); border:1px solid var(--grigio-bordo); border-radius:var(--raggio-sm); padding:14px; font-size:15px; font-weight:600; width:100%; cursor:pointer; font-family:inherit; }
@@ -2493,6 +2497,19 @@
     border-radius:12px;
   }
   body.risctabelle-mode #cliforupdateView .cu-firma-label{ font-size:12.5px; color:#3c4c5c; }
+  body.risctabelle-mode #cliforupdateView #cuf-note{
+    padding:12px 14px;
+    border:1px solid #cdd5de;
+    border-radius:12px;
+    font-size:14px;
+    background:#ffffff;
+    min-height:110px;
+  }
+  body.risctabelle-mode #cliforupdateView #cuf-note:focus{
+    outline:none;
+    border-color:#1f4e79;
+    box-shadow:0 0 0 3px rgba(31,78,121,.15);
+  }
   body.risctabelle-mode #cliforupdateView .cu-firma .btn-link{ color:var(--ink); font-weight:600; }
   body.risctabelle-mode #cliforupdateView #cu-schermo-form .cu-form-footer{
     position:sticky;
@@ -3119,6 +3136,10 @@
         <canvas id="cu-firma-canvas"></canvas>
         <button type="button" class="btn-link" id="cu-firma-clear">Cancella firma</button>
       </div>
+      <div class="cu-firma hidden" id="cu-note-box">
+        <div class="cu-firma-label"><label for="cuf-note" style="margin:0;font:inherit;color:inherit">Note</label></div>
+        <textarea id="cuf-note" rows="4" autocomplete="off"></textarea>
+      </div>
       </div>
       <div class="cu-form-footer">
         <button type="button" class="btn-primario" id="cu-aggiorna">Aggiorna anagrafica</button>
@@ -3410,6 +3431,7 @@
   // È presente in ogni chiamata (come gli altri parametri): vuoto in estrazione (E)
   // e in aggiornamento senza firma, valorizzato in aggiornamento (U) con firma.
   const CLI_FIRMA_PARAM = "p_firmacli";
+  const CLI_NOTE_PARAM = "p_note";   // testo delle note (solo quando okagg = N), passato a bapp_cli_ws con p_tipo = U
 
   // ---- Configurazione multi-cliente (config.json) -------------------------
   // Ogni "profilo" del config porta una o più aziende (nome/url/istanze).
@@ -4746,7 +4768,8 @@
          <bapp:p_lprov>${escapeXml(d.lprov || "")}</bapp:p_lprov>
          <bapp:p_l2pec>${escapeXml(d.l2pec || "")}</bapp:p_l2pec>
          <bapp:p_aupec>${escapeXml(d.aupec || "")}</bapp:p_aupec>${CLI_FIRMA_PARAM ? `
-         <bapp:${CLI_FIRMA_PARAM}>${d.firma || ""}</bapp:${CLI_FIRMA_PARAM}>` : ""}
+         <bapp:${CLI_FIRMA_PARAM}>${d.firma || ""}</bapp:${CLI_FIRMA_PARAM}>` : ""}${CLI_NOTE_PARAM ? `
+         <bapp:${CLI_NOTE_PARAM}>${escapeXml(d.note || "")}</bapp:${CLI_NOTE_PARAM}>` : ""}
       </bapp:bapp_cli_ws_Run>
    </soapenv:Body>
 </soapenv:Envelope>`;
@@ -4761,7 +4784,22 @@
     return "";
   }
 
-  function popolaForm(data, it){
+  // okagg (JSON di bapp_cli_ws, p_tipo = E): "Y" (o assente) = autorizzazioni modificabili + firma, come sempre;
+  // "N" = autorizzazioni solo visualizzate, niente firma, al suo posto il campo Note.
+  let cuOkAgg = true;
+  function cuImpostaOkAgg(ok){
+    cuOkAgg = ok;
+    ["cuf-autsp", "cuf-aucell1", "cuf-aupec"].forEach((id) => {
+      const el = document.getElementById(id);
+      el.disabled = !ok;
+      el.closest("label").classList.toggle("cu-solo-vista", !ok);
+    });
+    document.getElementById("cuf-note").value = "";
+    document.getElementById("cu-note-box").classList.toggle("hidden", ok);
+    if (!ok) cuFirmaBox.classList.add("hidden");
+  }
+
+  function popolaForm(data, it, okagg){
     document.getElementById("cuf-cliforid").value = cuGetField(data, ['Cli-For']) || (it ? it.A19CLIEN : "");
     document.getElementById("cuf-ragione").value  = cuGetField(data, ['Ragione Sociale']) || (it ? it.G19DESC : "");
     document.getElementById("cuf-indirizzo").value = cuGetField(data, ['Indirizzo']);
@@ -4789,6 +4827,7 @@
     };
     cuFirmaPulisci();
     cuFirmaBox.classList.add("hidden");
+    cuImpostaOkAgg(okagg !== false);
     // Pannelli chiamata/risposta dell'aggiornamento: ripartono vuoti per ogni cliente
     document.getElementById("cu-pan-ureq").textContent = "(nessuna chiamata di aggiornamento effettuata)";
     document.getElementById("cu-pan-uresp").textContent = "(nessuna risposta dal web service)";
@@ -4820,7 +4859,9 @@
       try { data = parseLoginResponse(txt); } catch(e){ cuToast("Risposta del web service non riconosciuta come JSON"); return; }
       if (!okResp(data)){ cuToast(data.messaggio || "Nessun dato per questo cliente."); return; }
       const rec = Array.isArray(data.dati) ? (data.dati[0] || {}) : (data.dati || data);
-      popolaForm(rec, it);
+      const okaggRaw = data.okagg != null ? data.okagg : rec.okagg;
+      const okagg = String(okaggRaw == null ? "Y" : okaggRaw).trim().toUpperCase() !== "N";
+      popolaForm(rec, it, okagg);
       cuMostra("form");
     } catch(err){
       cuToast("Chiamata non riuscita: " + (err && err.message ? err.message : String(err)));
@@ -4850,6 +4891,10 @@
       return;
     }
     d.firma = serveFirma ? cuFirmaBase64() : "";
+    if (!cuOkAgg){
+      d.note = document.getElementById("cuf-note").value.trim();
+      if (!d.note){ cuToast("Scrivi una nota"); return; }
+    } else d.note = "";
     d.ragione = document.getElementById("cuf-ragione").value;
     cuInvioInCorso = true;
     const btn = document.getElementById("cu-aggiorna");
@@ -4983,6 +5028,7 @@
   // attive insieme. Se lo sono, il bottone "Aggiorna anagrafica" viene disattivato e
   // compare il messaggio di errore finché una delle due non viene tolta.
   function cuConflittoAutorizzazioni(){
+    if (!cuOkAgg) return false;   // autorizzazioni solo visualizzate: nessun conflitto da segnalare
     return document.getElementById("cuf-autsp").checked &&
            document.getElementById("cuf-aupec").checked;
   }
@@ -4994,7 +5040,12 @@
     const conflitto = cuConflittoAutorizzazioni();
     document.getElementById("cu-errore-auth").classList.toggle("hidden", !conflitto);
     const firmaMancante = !cuFirmaBox.classList.contains("hidden") && !cuFirmaInchiostro;
-    document.getElementById("cu-aggiorna").disabled = cuInvioInCorso || conflitto || firmaMancante;
+    const notaMancante = !cuOkAgg && document.getElementById("cuf-note").value.trim() === "";
+    document.getElementById("cu-aggiorna").disabled = cuInvioInCorso || conflitto || firmaMancante || notaMancante;
+    // Con okagg = N il bottone si chiama sempre "Invia mail" (attivo solo con la nota piena); con Y "Aggiorna anagrafica".
+    // Durante la chiamata il testo non si tocca.
+    if (!cuInvioInCorso) document.getElementById("cu-aggiorna").textContent =
+      cuOkAgg ? "Aggiorna anagrafica" : "Invia mail";
   }
 
   // La firma serve se almeno una spunta è diversa da quanto estratto,
@@ -5024,7 +5075,7 @@
 
   // La firma serve se è cambiata almeno un'autorizzazione (gli altri campi sono in sola lettura)
   function cuAggiornaFirma(){
-    const serve = cuAutorizzazioniModificate();
+    const serve = cuOkAgg && cuAutorizzazioniModificate();
     const eraVisibile = !cuFirmaBox.classList.contains("hidden");
     cuFirmaBox.classList.toggle("hidden", !serve);
     if (serve) cuFirmaDimensiona();
@@ -5038,6 +5089,7 @@
   ["cuf-autsp", "cuf-aupec"].forEach((id) =>
     document.getElementById(id).addEventListener("change", cuControllaAutorizzazioni)
   );
+  document.getElementById("cuf-note").addEventListener("input", cuControllaAutorizzazioni);
 
   // ---- CLIFORUPDATE: PDF del consenso (restituito da bapp_cli_ws, p_tipo=U) ----
   // La firma viaggia nella stessa chiamata di aggiornamento. Se Wigest restituisce
